@@ -1,66 +1,76 @@
-//
-//  ContentView.swift
-//  Xinsi
-//
-//  Created by Jeremy Shi on 2026/1/24.
-//
-
 import SwiftUI
-import SwiftData
+#if canImport(UIKit)
+import UIKit
+#endif
 
 struct ContentView: View {
-    @Environment(\.modelContext) private var modelContext
-    @Query private var items: [Item]
-
+    @State private var selectedTab: Int = 0
+    @AppStorage("isDarkMode") private var isDarkMode: Bool = true
+    
+    init() {
+        // Customize TabBar appearance
+        #if canImport(UIKit)
+        let appearance = UITabBarAppearance()
+        appearance.configureWithOpaqueBackground()
+        appearance.backgroundColor = UIColor(Color.black.opacity(0.9))
+        
+        UITabBar.appearance().standardAppearance = appearance
+        UITabBar.appearance().scrollEdgeAppearance = appearance
+        #endif
+    }
+    
     var body: some View {
-        NavigationSplitView {
-            List {
-                ForEach(items) { item in
-                    NavigationLink {
-                        Text("Item at \(item.timestamp, format: Date.FormatStyle(date: .numeric, time: .standard))")
-                    } label: {
-                        Text(item.timestamp, format: Date.FormatStyle(date: .numeric, time: .standard))
-                    }
+        TabView(selection: $selectedTab) {
+            RadarView()
+                .tabItem {
+                    Image(systemName: "dot.radiowaves.left.and.right")
+                    Text("雷达")
                 }
-                .onDelete(perform: deleteItems)
-            }
-#if os(macOS)
-            .navigationSplitViewColumnWidth(min: 180, ideal: 200)
-#endif
-            .toolbar {
-#if os(iOS)
-                ToolbarItem(placement: .navigationBarTrailing) {
-                    EditButton()
+                .tag(0)
+            
+            SettingsView()
+                .tabItem {
+                    Image(systemName: "gearshape.fill")
+                    Text("设置")
                 }
-#endif
-                ToolbarItem {
-                    Button(action: addItem) {
-                        Label("Add Item", systemImage: "plus")
-                    }
-                }
-            }
-        } detail: {
-            Text("Select an item")
+                .tag(1)
         }
-    }
-
-    private func addItem() {
-        withAnimation {
-            let newItem = Item(timestamp: Date())
-            modelContext.insert(newItem)
-        }
-    }
-
-    private func deleteItems(offsets: IndexSet) {
-        withAnimation {
-            for index in offsets {
-                modelContext.delete(items[index])
-            }
-        }
+        .accentColor(Theme.Status.info) // Set active tab color
+        .preferredColorScheme(isDarkMode ? .dark : .light)
     }
 }
 
-#Preview {
-    ContentView()
-        .modelContainer(for: Item.self, inMemory: true)
+extension View {
+    func cornerRadius(_ radius: CGFloat, corners: URectCorner) -> some View {
+        clipShape(RoundedCorner(radius: radius, corners: corners))
+    }
 }
+
+struct RoundedCorner: Shape {
+    var radius: CGFloat = .infinity
+    var corners: URectCorner = .allCorners
+
+    func path(in rect: CGRect) -> Path {
+        #if canImport(UIKit)
+        let path = UIBezierPath(roundedRect: rect, byRoundingCorners: corners, cornerRadii: CGSize(width: radius, height: radius))
+        return Path(path.cgPath)
+        #else
+        var path = Path()
+        path.addRoundedRect(in: rect, cornerSize: CGSize(width: radius, height: radius))
+        return path
+        #endif
+    }
+}
+
+#if canImport(UIKit)
+typealias URectCorner = UIRectCorner
+#else
+struct URectCorner: OptionSet {
+    let rawValue: Int
+    static let topLeft = URectCorner(rawValue: 1 << 0)
+    static let topRight = URectCorner(rawValue: 1 << 1)
+    static let bottomLeft = URectCorner(rawValue: 1 << 2)
+    static let bottomRight = URectCorner(rawValue: 1 << 3)
+    static let allCorners: URectCorner = [.topLeft, .topRight, .bottomLeft, .bottomRight]
+}
+#endif
